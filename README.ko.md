@@ -4,7 +4,7 @@
 
 🇺🇸 [English README](README.md) · 📦 [Nexus Mods 페이지](https://www.nexusmods.com/slaythespire2/mods/866)
 
-![캐릭터 선택 화면 — 스킨 드롭다운, 카드 스킨 패널, 재시작 모달](docs/screenshots/character-select.png)
+![캐릭터 선택 화면 — 스킨 드롭다운과 펼친 스킨 패널](docs/screenshots/character-select.png)
 
 ## 기능
 

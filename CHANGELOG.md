@@ -4,6 +4,20 @@ All notable changes to Sts2SkinManager are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-11-30
+
+### Changed — the skin menu now looks like part of the game
+- The character-select panel is restyled with the game's own art, read from `SlayTheSpire2.pck` at runtime (nothing is redistributed): the stone popup slab behind the header and tab panel, the confirm/cancel ribbons for **Save** and **Discard** (tinted with the same hue shift the game applies to its popups), the game's checkboxes and arrow, and the Kreon fonts the game uses for its own UI — so CJK text still renders through the game's localized font.
+- Gold headers, dark slate rows with a soft strip behind each entry, gold-framed hover previews, and a dropdown whose selected skin is marked with a gold diamond.
+- If any game asset cannot be loaded (a future game update moves it), the panel quietly falls back to the previous plain look instead of failing.
+
+### Fixed
+- Card-art and skin hover previews were drawn on top of the expanded panel once the wider game font was in use. They now open beside the panel, in a framed card.
+- The restart prompt shown after **Save** could appear behind the expanded panel. It is now always on top.
+
+### Verification
+- Game v0.114.0, real boot, Regent selected, English: collapsed and expanded states, every tab (Applied / Cards / Mixed / Other / Custom), the open dropdown, card and skin hover previews, and the restart prompt were captured and checked by eye. The README screenshot and the Workshop thumbnail come from this run.
+
 ## [0.27.7] - 2026-11-16
 
 ### Fixed — every patch was applied twice

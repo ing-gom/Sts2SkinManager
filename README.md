@@ -4,7 +4,7 @@ A Slay the Spire 2 mod that manages installed **character skin mods**, **card sk
 
 🇰🇷 [한국어 README](README.ko.md) · 📦 [Nexus Mods page](https://www.nexusmods.com/slaythespire2/mods/866)
 
-![Character Select with skin dropdown, card skin panel, and restart modal](docs/screenshots/character-select.png)
+![Character Select with the skin dropdown and the expanded skin panel](docs/screenshots/character-select.png)
 
 ## Features
 

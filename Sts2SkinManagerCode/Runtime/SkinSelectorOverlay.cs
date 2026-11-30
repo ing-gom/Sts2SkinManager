@@ -242,21 +242,26 @@ public static class SkinSelectorOverlay
     // When flipped it bottom-anchors beside the header and grows upward so it can't run off-screen.
     private static void PositionPreview(Control c)
     {
+        // The expanded panel can be wider than the 420 px dropdown row (tab captions in the game
+        // font run ~850 px), so keep the preview clear of whichever is wider.
+        float inset = 540f;
+        if (_outerExpanded && _accordionVBox != null && GodotObject.IsInstanceValid(_accordionVBox))
+            inset = Math.Max(inset, 40f + _accordionVBox.Size.X + 24f);
         if (!ComputeFlip())
         {
             if (_overlayAnchor == OverlayAnchor.Left)
-                AnchorTopLeft(c, width: 240, height: 280, offsetLeft: 540, offsetTop: HboxTop);
+                AnchorTopLeft(c, width: 240, height: 280, offsetLeft: inset, offsetTop: HboxTop);
             else
-                AnchorTopRight(c, width: 240, height: 280, offsetRight: 540, offsetTop: HboxTop);
+                AnchorTopRight(c, width: 240, height: 280, offsetRight: inset, offsetTop: HboxTop);
         }
         else
         {
             var vp = GetViewportSize();
             var headerBottom = AccordionHeaderTop + _dragOffset.Y + AccordionHeaderH;
             if (_overlayAnchor == OverlayAnchor.Left)
-                AnchorBottomLeft(c, width: 240, minHeight: 280, offsetLeft: 540, bottomScreenY: headerBottom, viewportH: vp.Y);
+                AnchorBottomLeft(c, width: 240, minHeight: 280, offsetLeft: inset, bottomScreenY: headerBottom, viewportH: vp.Y);
             else
-                AnchorBottomRight(c, width: 240, minHeight: 280, offsetRight: 540, bottomScreenY: headerBottom, viewportH: vp.Y);
+                AnchorBottomRight(c, width: 240, minHeight: 280, offsetRight: inset, bottomScreenY: headerBottom, viewportH: vp.Y);
         }
     }
 
@@ -310,6 +315,7 @@ public static class SkinSelectorOverlay
 
     private static StyleBoxFlat MakeGripStyle(bool hovered)
     {
+        if (GameUiTheme.Get() != null) return GameUiTheme.Grip(hovered);
         var sb = new StyleBoxFlat
         {
             BgColor = hovered ? new Color(0.34f, 0.38f, 0.46f, 0.95f) : new Color(0.22f, 0.25f, 0.31f, 0.9f),
@@ -498,12 +504,24 @@ public static class SkinSelectorOverlay
             };
             PositionHbox(hbox);
             _hbox = hbox;
+            var gameTheme = GameUiTheme.Get();
+            if (gameTheme != null) hbox.Theme = gameTheme;
             _label = new Label
             {
                 Text = Strings.Get("skin_label") + ":",
                 CustomMinimumSize = new Vector2(80, 56),
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            if (gameTheme != null)
+            {
+                _label.ThemeTypeVariation = GameUiTheme.HeaderLabel;
+                // Stone slab behind the selector, drawn (not a child) so the HBox layout and its
+                // input are untouched; it spans whatever the row currently holds.
+                var slab = GameUiTheme.SmallStone();
+                if (slab != null)
+                    hbox.Draw += () => hbox.DrawStyleBox(slab, new Rect2(-18, -10, hbox.Size.X + 30, hbox.Size.Y + 20));
+                hbox.Resized += hbox.QueueRedraw;
+            }
             _opt = new OptionButton { CustomMinimumSize = new Vector2(320, 56) };
             _opt.ItemSelected += OnVariantSelected;
             _opt.Connect("item_selected", Callable.From<long>(idx => OnVariantSelectedSafe(idx)));
@@ -609,6 +627,15 @@ public static class SkinSelectorOverlay
         };
         PositionPreview(container);
         _previewContainer = container;
+        var previewTheme = GameUiTheme.Get();
+        if (previewTheme != null)
+        {
+            container.Theme = previewTheme;
+            // A framed card behind the art + caption so it reads as a tooltip, not loose pixels.
+            var frame = GameUiTheme.PreviewFrame();
+            container.Draw += () => container.DrawStyleBox(frame, new Rect2(-10, -10, container.Size.X + 20, container.Size.Y + 20));
+            container.Resized += container.QueueRedraw;
+        }
         container.MouseEntered += OnPreviewHoverStart;
         container.MouseExited += OnPreviewHoverEnd;
 
@@ -899,7 +926,9 @@ public static class SkinSelectorOverlay
     {
         if (_previewContainer != null && GodotObject.IsInstanceValid(_previewContainer))
         {
-            _previewContainer.Visible = _previewHovered && _previewAvailable;
+            var show = _previewHovered && _previewAvailable;
+            if (show) PositionPreview(_previewContainer);
+            _previewContainer.Visible = show;
         }
     }
 
@@ -914,13 +943,17 @@ public static class SkinSelectorOverlay
         };
         PositionAccordion(vbox);
         _accordionVBox = vbox;
+        var gameTheme = GameUiTheme.Get();
+        if (gameTheme != null) vbox.Theme = gameTheme;
+        // The game's ribbons need a taller row than the stock 36 px buttons.
+        float topRowHeight = gameTheme != null ? 50 : 36;
 
         // The read-only "Applied" section is always present. The Card / Mixed sections appear when
         // those mod kinds exist; the Other Mods section only when there's something to surface.
         var hasManageTabs = _cardMods.Count > 0 || _mixedMods.Count > 0 || _allMods.Count > 0;
 
         // Top row — drag grip + outer expand/collapse toggle + Save / Discard.
-        var topRow = new HBoxContainer { CustomMinimumSize = new Vector2(480, 36) };
+        var topRow = new HBoxContainer { CustomMinimumSize = new Vector2(480, topRowHeight) };
         _accordionTopRow = topRow;
 
         // Grab handle: drag it to move the whole overlay clear of another mod's corner UI;
@@ -966,12 +999,14 @@ public static class SkinSelectorOverlay
         outerToggle.Pressed += ToggleOuterExpanded;
         topRow.AddChild(outerToggle);
 
-        var saveBtn = new Button { Text = Strings.Get("save_changes"), CustomMinimumSize = new Vector2(120, 36) };
+        var saveBtn = new Button { Text = Strings.Get("save_changes"), CustomMinimumSize = new Vector2(120, topRowHeight) };
+        if (gameTheme != null) saveBtn.ThemeTypeVariation = GameUiTheme.SaveButton;
         _cardPackSaveBtn = saveBtn;
         saveBtn.Pressed += OnSave;
         topRow.AddChild(saveBtn);
 
-        var discardBtn = new Button { Text = Strings.Get("discard_changes"), CustomMinimumSize = new Vector2(120, 36) };
+        var discardBtn = new Button { Text = Strings.Get("discard_changes"), CustomMinimumSize = new Vector2(120, topRowHeight) };
+        if (gameTheme != null) discardBtn.ThemeTypeVariation = GameUiTheme.DiscardButton;
         _cardPackDiscardBtn = discardBtn;
         discardBtn.Pressed += OnDiscard;
         topRow.AddChild(discardBtn);
@@ -1160,6 +1195,106 @@ public static class SkinSelectorOverlay
         MainFile.Logger.Info($"tab panel attached (card={_cardMods.Count}, mixed={_mixedMods.Count})");
     }
 
+    // Game-theme row strip: drawn behind the row so the row's own drag/drop hit area and layout stay
+    // exactly as before. Rows also get a little air between them so the strips read as separate.
+    private static void StripRow(Control row)
+    {
+        var sb = GameUiTheme.Get() != null ? GameUiTheme.RowStrip() : null;
+        if (sb == null) return;
+        row.Draw += () => row.DrawStyleBox(sb, new Rect2(-4, -2, row.Size.X + 8, row.Size.Y + 4));
+        row.Resized += row.QueueRedraw;
+        if (row.GetParent() is VBoxContainer list && !list.HasThemeConstantOverride("separation"))
+        {
+            list.AddThemeConstantOverride("separation", 8);
+            // Let the list (and so every row strip) span the whole tab instead of stopping at the
+            // widest row's text, which left ragged right edges.
+            list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        }
+    }
+
+#if DEBUG
+    // UiShotTest hooks: 0 = Applied tab, 1 = Card skins tab (or the first managed tab).
+    internal static void DebugExpand(int which)
+    {
+        _outerExpanded = true;
+        ApplyOuterExpanded();
+        UpdateOuterToggleText();
+        if (_tabContainer == null || !GodotObject.IsInstanceValid(_tabContainer)) return;
+        int idx = which == 0 ? _appliedTabIndex : (_cardPackTabIndex >= 0 ? _cardPackTabIndex : _mixedTabIndex);
+        if (idx >= 0) _tabContainer.CurrentTab = idx;
+    }
+
+    internal static void DebugOpenDropdown()
+    {
+        if (_opt != null && GodotObject.IsInstanceValid(_opt) && _opt.Visible) _opt.ShowPopup();
+    }
+
+    // 0 Applied, 1 Cards, 2 Mixed, 3 Other, 4 Custom characters.
+    internal static void DebugShowTab(int key)
+    {
+        _outerExpanded = true;
+        ApplyOuterExpanded();
+        UpdateOuterToggleText();
+        if (_tabContainer == null || !GodotObject.IsInstanceValid(_tabContainer)) return;
+        int idx = key switch { 0 => _appliedTabIndex, 1 => _cardPackTabIndex, 2 => _mixedTabIndex, 3 => _allModsTabIndex, _ => _customCharTabIndex };
+        if (idx >= 0) _tabContainer.CurrentTab = idx;
+    }
+
+    internal static void DebugCloseDropdown()
+    {
+        if (_opt != null && GodotObject.IsInstanceValid(_opt)) _opt.GetPopup().Hide();
+    }
+
+    internal static void DebugHoverCard(string modId) => OnCardRowHoverStart(modId);
+
+    internal static void DebugEndHover()
+    {
+        _previewHovered = false;
+        _hoveredCardModId = null;
+        ApplyPreviewVisibility();
+    }
+
+    // Pending-only selection (nothing is written to disk until Save).
+    internal static bool DebugSelectVariant(string name)
+    {
+        if (_opt == null || !GodotObject.IsInstanceValid(_opt)) return false;
+        for (int i = 0; i < _opt.ItemCount; i++)
+        {
+            var meta = _opt.GetItemMetadata(i);
+            var id = meta.VariantType == Variant.Type.String ? meta.AsString() : _opt.GetItemText(i);
+            if (!string.Equals(id, name, StringComparison.OrdinalIgnoreCase)) continue;
+            _opt.Select(i);
+            _alreadyHandledThisEvent = false;
+            HandleSelection(i);
+            return true;
+        }
+        return false;
+    }
+
+    // Pick the first non-current variant whose hover preview is available (eye icon shown).
+    internal static string? DebugSelectVariantWithPreview()
+    {
+        if (_opt == null || !GodotObject.IsInstanceValid(_opt)) return null;
+        int current = _opt.Selected;
+        for (int i = 0; i < _opt.ItemCount; i++)
+        {
+            if (i == current) continue;
+            var meta = _opt.GetItemMetadata(i);
+            var id = meta.VariantType == Variant.Type.String ? meta.AsString() : _opt.GetItemText(i);
+            if (string.IsNullOrEmpty(id) || id.StartsWith("(") || id == "default") continue;
+            DebugSelectVariant(id);
+            if (_previewHoverIcon != null && GodotObject.IsInstanceValid(_previewHoverIcon) && _previewHoverIcon.Visible) return id;
+        }
+        return null;
+    }
+
+    internal static void DebugHoverSkinPreview()
+    {
+        if (_previewHoverIcon != null && GodotObject.IsInstanceValid(_previewHoverIcon) && _previewHoverIcon.Visible)
+            OnPreviewHoverStart();
+    }
+#endif
+
     private static void ToggleOuterExpanded()
     {
         _outerExpanded = !_outerExpanded;
@@ -1241,6 +1376,7 @@ public static class SkinSelectorOverlay
             var modId = packs.Ordering[i];
             var row = BuildCardPackRow(modId, packs, i, packs.Ordering.Count);
             _cardPackRows.AddChild(row);
+            StripRow(row);
         }
         UpdateCardPackHeader();
     }
@@ -1873,6 +2009,7 @@ public static class SkinSelectorOverlay
         {
             var row = BuildAllModsRow(item);
             _allModsRows.AddChild(row);
+            StripRow(row);
         }
         UpdateAllModsHeader();
     }
@@ -2040,7 +2177,11 @@ public static class SkinSelectorOverlay
         }
 
         foreach (var cc in ToggleableCustomCharacters())
-            _customCharRows.AddChild(BuildCustomCharacterRow(cc));
+        {
+            var ccRow = BuildCustomCharacterRow(cc);
+            _customCharRows.AddChild(ccRow);
+            StripRow(ccRow);
+        }
         UpdateCustomCharHeader();
     }
 
@@ -2156,6 +2297,7 @@ public static class SkinSelectorOverlay
             var modId = packs.Ordering[i];
             var row = BuildMixedAddonRow(modId, packs, i, packs.Ordering.Count);
             _mixedRows.AddChild(row);
+            StripRow(row);
         }
         UpdateMixedHeader();
         UpdateCardPackHeader(); // dirty mark on shared Save button

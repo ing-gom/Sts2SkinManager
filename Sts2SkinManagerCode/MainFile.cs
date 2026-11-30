@@ -25,6 +25,9 @@ public partial class MainFile : Node
         {
             ApplyHarmonyPatches();
             Run();
+#if DEBUG
+            Runtime.UiShotTest.ArmIfRequested();
+#endif
         }
         catch (Exception ex)
         {

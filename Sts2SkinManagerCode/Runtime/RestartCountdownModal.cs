@@ -104,6 +104,9 @@ public static class RestartCountdownModal
             }
             var popup = packed.Instantiate<NVerticalPopup>();
             tree.Root.AddChild(popup);
+            // The skin overlay sits at ZIndex 1000 on the character select screen; without this the
+            // prompt opened by Save renders underneath the expanded panel.
+            popup.ZIndex = 2000;
             popup.SetText(Strings.Get(_titleKey), BuildBody());
             popup.YesButton.SetText(Strings.Get("btn_restart_now"));
             popup.YesButton.IsYes = true;
